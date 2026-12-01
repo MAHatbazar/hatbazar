@@ -326,7 +326,16 @@ Save করার পর প্রতিটি Product-এর Facebook Marketpla
 
 <div id="status"></div>
 <div id="marketplaceAssistPanel" class="upload-box hidden" style="margin:14px 0"></div>
-<div id="productList">Products লোড হচ্ছে...</div>
+<div class="upload-box" id="allProductsFolder">
+ <div class="top" style="margin-bottom:0">
+  <div><strong>📁 সব পণ্য</strong><p class="hint" id="productFolderSummary">এক ক্লিক করে পণ্যের তালিকা খুলুন।</p></div>
+  <button type="button" class="secondary" id="toggleProductsBtn" onclick="toggleAllProducts()">সব পণ্য দেখুন ▾</button>
+ </div>
+ <div id="allProductsContent" class="hidden" style="margin-top:12px">
+  <div id="productList">Products লোড হচ্ছে...</div>
+  <div id="productPagination" class="actions" style="justify-content:center;align-items:center;margin-top:14px"></div>
+ </div>
+</div>
 
 </div>
 
@@ -402,6 +411,9 @@ const $=id=>document.getElementById(id);
 let currentAdminRole=null;
 let editingProduct=null;
 let categories=[];
+let adminProducts=[];
+let adminProductPage=1;
+const ADMIN_PRODUCTS_PER_PAGE=10;
 let bulkCount=0;
 let singleProductImages=[];
 let existingGalleryUrls=[];
@@ -1458,25 +1470,27 @@ async function loadCategories(){
  }
 }
 
-async function loadProducts(){
- $('productList').textContent='Products লোড হচ্ছে...';
+function toggleAllProducts(){
+ const panel=$('allProductsContent');
+ const opening=panel.classList.contains('hidden');
+ panel.classList.toggle('hidden',!opening);
+ $('toggleProductsBtn').textContent=opening?'পণ্যের তালিকা বন্ধ করুন ▴':'সব পণ্য দেখুন ▾';
+ if(opening) $('allProductsFolder').scrollIntoView({behavior:'smooth',block:'start'});
+}
 
- const {data,error}=await db.from('products')
-  .select('id,name,name_bn,description,price,stock,image_url,is_active,category_id,created_at')
-  .order('created_at',{ascending:false});
-
- if(error){
-  $('productList').textContent='Products লোড হয়নি: '+error.message;
-  return;
- }
-
- if(!data||!data.length){
+function renderAdminProducts(){
+ const total=adminProducts.length;
+ const totalPages=Math.max(1,Math.ceil(total/ADMIN_PRODUCTS_PER_PAGE));
+ adminProductPage=Math.min(Math.max(1,adminProductPage),totalPages);
+ const start=(adminProductPage-1)*ADMIN_PRODUCTS_PER_PAGE;
+ const pageItems=adminProducts.slice(start,start+ADMIN_PRODUCTS_PER_PAGE);
+ $('productFolderSummary').textContent=total+'টি পণ্য · প্রতি পেজে '+ADMIN_PRODUCTS_PER_PAGE+'টি করে';
+ if(!total){
   $('productList').textContent='এখনো কোনো Product যোগ করা হয়নি।';
+  $('productPagination').innerHTML='';
   return;
  }
-
-
- $('productList').innerHTML=data.map(p=>{
+ $('productList').innerHTML=pageItems.map(p=>{
   const c=categories.find(x=>x.id===p.category_id);
   const im=p.image_url
    ?`<img src="${escapeHTML(p.image_url)}" alt="Product">`
@@ -1498,6 +1512,38 @@ async function loadProducts(){
    </div>
   </div>`;
  }).join('');
+ const pageButtons=[];
+ pageButtons.push(`<button type="button" class="secondary" ${adminProductPage===1?'disabled':''} onclick="changeAdminProductPage(${adminProductPage-1})">Previous</button>`);
+ for(let p=1;p<=totalPages;p++){
+  pageButtons.push(`<button type="button" class="${p===adminProductPage?'':'secondary'}" onclick="changeAdminProductPage(${p})">${p}</button>`);
+ }
+ pageButtons.push(`<button type="button" class="secondary" ${adminProductPage===totalPages?'disabled':''} onclick="changeAdminProductPage(${adminProductPage+1})">Next</button>`);
+ $('productPagination').innerHTML=pageButtons.join('');
+}
+
+function changeAdminProductPage(page){
+ const totalPages=Math.max(1,Math.ceil(adminProducts.length/ADMIN_PRODUCTS_PER_PAGE));
+ if(page<1||page>totalPages)return;
+ adminProductPage=page;
+ renderAdminProducts();
+ $('allProductsFolder').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+async function loadProducts(){
+ $('productList').textContent='Products লোড হচ্ছে...';
+ $('productFolderSummary').textContent='পণ্য লোড হচ্ছে...';
+ const {data,error}=await db.from('products')
+  .select('id,name,name_bn,description,price,stock,image_url,is_active,category_id,created_at')
+  .order('created_at',{ascending:false});
+ if(error){
+  $('productList').textContent='Products লোড হয়নি: '+error.message;
+  $('productFolderSummary').textContent='পণ্য লোড হয়নি।';
+  $('productPagination').innerHTML='';
+  return;
+ }
+ adminProducts=data||[];
+ adminProductPage=1;
+ renderAdminProducts();
 }
 
 function showProductMode(mode){
