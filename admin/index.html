@@ -1271,7 +1271,20 @@ async function loadResellers(){
  if(currentAdminRole!=='admin')return;
  const payouts=await db.from('reseller_payout_requests').select('id,reseller_id,payout_method,payout_account,amount,status,admin_note,created_at').order('created_at',{ascending:false}).limit(100);
  if(payouts.error){$('payoutList').textContent='পেআউট লোড হয়নি: '+payouts.error.message;return;}
- renderRows('payoutList',(payouts.data||[]).map(x=>`<div class="product"><div class="product-info"><strong>৳${Number(x.amount).toLocaleString('en-US')} · ${escapeHTML(x.status)}</strong><small>Reseller ID: ${escapeHTML(x.reseller_id)}<br>মাধ্যম: ${escapeHTML(x.payout_method)} · অ্যাকাউন্ট: ${escapeHTML(x.payout_account)}<br>নোট: ${escapeHTML(x.admin_note||'—')}</small></div></div>`),'এখনো কোনো পেআউট অনুরোধ নেই।');
+ const payoutTransitions={pending:['pending','approved','rejected'],approved:['approved','paid','rejected'],paid:['paid'],rejected:['rejected']};
+ renderRows('payoutList',(payouts.data||[]).map(x=>`<div class="product"><div class="product-info"><strong>৳${Number(x.amount).toLocaleString('en-US')} · ${escapeHTML(x.status)}</strong><small>Reseller ID: ${escapeHTML(x.reseller_id)}<br>মাধ্যম: ${escapeHTML(x.payout_method)} · অ্যাকাউন্ট: ${escapeHTML(x.payout_account)}<br>নোট: ${escapeHTML(x.admin_note||'—')}</small><label>পেআউট স্ট্যাটাস</label><select id="payout-status-${x.id}" data-current-status="${escapeHTML(x.status)}">${(payoutTransitions[x.status]||[x.status]).map(v=>'<option value="'+v+'" '+(x.status===v?'selected':'')+'>'+v+'</option>').join('')}</select><label>অ্যাডমিন নোট</label><input id="payout-note-${x.id}" value="${escapeHTML(x.admin_note||'')}" maxlength="500" placeholder="ঐচ্ছিক নোট"><button type="button" onclick="updatePayoutStatus('${x.id}')">স্ট্যাটাস সংরক্ষণ</button></div></div>`),'এখনো কোনো পেআউট অনুরোধ নেই।');
+}
+async function updatePayoutStatus(id){
+ if(currentAdminRole!=='admin')return;
+ const statusEl=$('payout-status-'+id),noteEl=$('payout-note-'+id);
+ if(!statusEl)return;
+ const status=statusEl.value;
+ if(!['pending','approved','paid','rejected'].includes(status)){alert('পেআউটের জন্য বৈধ স্ট্যাটাস নির্বাচন করুন।');return;}
+ if(status===statusEl.dataset.currentStatus){alert('স্ট্যাটাসে কোনো পরিবর্তন করা হয়নি।');return;}
+ if(!confirm('এই পেআউট অনুরোধের স্ট্যাটাস "'+status+'" করতে চান?'))return;
+ const {data,error}=await db.rpc('hatbazar_admin_update_reseller_payout',{p_request_id:id,p_status:status,p_admin_note:noteEl?.value||null});
+ if(error||!data?.success){alert('পেআউট স্ট্যাটাস সংরক্ষণ হয়নি: '+(error?.message||'অনুরোধটি গ্রহণ করা হয়নি।'));return;}
+ alert('পেআউট স্ট্যাটাস সংরক্ষণ হয়েছে।');await loadResellers();
 }
 async function updateMemberStatus(table,id,value){
  if(!['seller_profiles','reseller_profiles'].includes(table)||!['pending','approved','rejected','suspended'].includes(value))return;
