@@ -8519,10 +8519,12 @@
       const params=new URLSearchParams(location.search);
       const tagged=(params.get('utm_source')||'').toLowerCase();
       const ref=(document.referrer||'').toLowerCase();
+      let externalRef=false;
+      try{externalRef=!!ref&&new URL(ref).hostname!==location.hostname;}catch(_){}
       let source='direct';
       if(/facebook|instagram/.test(tagged)||/facebook\.com|instagram\.com/.test(ref))source='facebook';
       else if(/google/.test(tagged)||/google\./.test(ref))source='google';
-      else if(tagged||ref)source='other';
+      else if(tagged||(externalRef&&ref))source='other';
       sessionStorage.setItem('hb_visitor_source',source);
       return source;
     }catch(_){return 'direct';}
