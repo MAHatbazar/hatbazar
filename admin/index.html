@@ -88,6 +88,19 @@ button:disabled{opacity:.5}
 .language-toggle:hover{background:#eef6f1}
 body.sub-admin #basePriceField,body.sub-admin .base-price-column,body.sub-admin [data-super-admin-only]{display:none!important}
 
+
+/* Visitor Analytics */
+.visitor-analytics-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+.visitor-analytics-panel{background:#f8fbf9;border:1px solid #e1ebe5;border-radius:13px;padding:15px;min-width:0}
+.visitor-analytics-panel h3{margin:0 0 12px;font-size:16px;color:#183b32}
+.visitor-analytics-row{margin:10px 0}
+.visitor-analytics-row-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:5px}
+.visitor-analytics-track{height:9px;background:#e5ece8;border-radius:20px;overflow:hidden}
+.visitor-analytics-fill{height:100%;background:#16804a;border-radius:20px;min-width:2px}
+.visitor-analytics-sub{font-size:11px;color:#687871;margin-top:3px}
+.visitor-analytics-filter{width:auto;min-width:120px;margin:0}
+@media(max-width:600px){.visitor-analytics-panels{grid-template-columns:1fr}.visitor-analytics-filter{width:100%}}
+
 </style>
 </head>
 
@@ -123,6 +136,7 @@ body.sub-admin #basePriceField,body.sub-admin .base-price-column,body.sub-admin 
 <button type="button" class="tile" data-section="sellers" onclick="setAdminSection('sellers')"><h3>👥 Sellers</h3><p>Seller ব্যবস্থাপনা</p></button>
 <button type="button" class="tile" data-section="resellers" onclick="setAdminSection('resellers')"><h3>🤝 Resellers</h3><p>Reseller ব্যবস্থাপনা</p></button>
 <button type="button" class="tile" data-section="reports" onclick="setAdminSection('reports')"><h3>📊 Reports</h3><p>বিক্রয় ও রিপোর্ট</p></button>
+<button type="button" class="tile" data-section="visitorAnalytics" data-super-admin-only onclick="setAdminSection('visitorAnalytics')"><h3>👁️ Visitor Analytics</h3><p>ওয়েবসাইট ভিজিটর রিপোর্ট</p></button>
 <button type="button" class="tile" data-section="settings" data-super-admin-only onclick="setAdminSection('settings')"><h3>⚙️ Settings</h3><p>ওয়েবসাইট সেটিংস</p></button>
 <button type="button" class="tile" data-section="staff" data-super-admin-only onclick="setAdminSection('staff')"><h3>🛡️ Sub Admins</h3><p>সাব-অ্যাডমিন নিয়ন্ত্রণ</p></button>
 </div>
@@ -356,6 +370,31 @@ Save করার পর প্রতিটি Product-এর Facebook Marketpla
   <div class="top"><div><h2>📊 Reports</h2><p>বর্তমান ডেটাবেসের পণ্য, অর্ডার ও বিক্রয় সারাংশ।</p></div><button type="button" class="secondary" onclick="loadReports()">Refresh</button></div>
   <div id="reportsSummary" class="grid"></div><div id="reportsDetails" class="hint"></div>
 </div>
+
+<div id="section-visitorAnalytics" class="card section admin-section hidden" data-super-admin-only>
+  <div class="top">
+    <div><h2>👁️ Visitor Analytics</h2><p>ওয়েবসাইটে কতজন ভিজিটর আসছেন এবং কোন পেজ দেখছেন তার রিপোর্ট।</p></div>
+    <div class="actions">
+      <select id="visitorAnalyticsDays" class="visitor-analytics-filter" aria-label="Report period" onchange="loadVisitorAnalytics()">
+        <option value="7">Last 7 Days</option>
+        <option value="30" selected>Last 30 Days</option>
+        <option value="90">Last 90 Days</option>
+      </select>
+      <button type="button" class="secondary" onclick="loadVisitorAnalytics()">Refresh</button>
+    </div>
+  </div>
+  <div id="visitorAnalyticsStatus" class="category-count">রিপোর্ট লোড করার জন্য অপেক্ষা করছে...</div>
+  <div id="visitorAnalyticsSummary" class="grid"></div>
+  <div class="visitor-analytics-panels">
+    <div class="visitor-analytics-panel"><h3>📈 Daily Visitors & Page Views</h3><div id="visitorDailyChart"></div></div>
+    <div class="visitor-analytics-panel"><h3>📄 Most Viewed Pages</h3><div id="visitorTopPages"></div></div>
+    <div class="visitor-analytics-panel"><h3>🛍️ Most Viewed Products</h3><div id="visitorTopProducts"></div></div>
+    <div class="visitor-analytics-panel"><h3>📱 Devices</h3><div id="visitorDevices"></div></div>
+    <div class="visitor-analytics-panel"><h3>🔗 Traffic Sources</h3><div id="visitorSources"></div></div>
+  </div>
+  <p class="hint">Unique Visitors হলো একই Browser-এর আনুমানিক সংখ্যা। ব্যক্তিগত নাম, ফোন, IP Address বা সম্পূর্ণ Referrer URL সংরক্ষণ করা হয় না।</p>
+</div>
+
 <div id="section-settings" class="card section admin-section hidden" data-super-admin-only>
   <div class="top"><div><h2>⚙️ Website Settings</h2><p>ডেলিভারি চার্জ ও সম্ভাব্য ডেলিভারি সময় পরিবর্তন করুন।</p></div><button type="button" class="secondary" onclick="loadSettings()">Refresh</button></div>
   <div id="settingsStatus" class="category-count">সেটিংস লোড হচ্ছে...</div>
@@ -1157,11 +1196,11 @@ function showExistingGallery(urls){
 
 
 function setAdminSection(name){
- if(currentAdminRole==='sub_admin'&&['settings','staff'].includes(name))name='products';
+ if(currentAdminRole==='sub_admin'&&['settings','staff','visitorAnalytics'].includes(name))name='products';
  document.querySelectorAll('.admin-section').forEach(el=>el.classList.add('hidden'));
  const panel=$('section-'+name);if(panel)panel.classList.remove('hidden');
  document.querySelectorAll('.admin-nav [data-section]').forEach(btn=>btn.classList.toggle('active',btn.dataset.section===name));
- if(name==='orders')loadOrders();if(name==='sellers')loadSellers();if(name==='resellers')loadResellers();if(name==='reports')loadReports();if(name==='settings'&&currentAdminRole==='admin')loadSettings();if(name==='staff'&&currentAdminRole==='admin')loadSubAdmins();
+ if(name==='orders')loadOrders();if(name==='sellers')loadSellers();if(name==='resellers')loadResellers();if(name==='reports')loadReports();if(name==='visitorAnalytics'&&currentAdminRole==='admin')loadVisitorAnalytics();if(name==='settings'&&currentAdminRole==='admin')loadSettings();if(name==='staff'&&currentAdminRole==='admin')loadSubAdmins();
 }
 function isBBazarSupplierUrl(raw){try{const u=new URL(raw);return u.protocol==='https:'&&(u.hostname==='bbazar.com.bd'||u.hostname.endsWith('.bbazar.com.bd'));}catch{return false;}}
 function renderRows(target,rows,emptyText){$(target).innerHTML=rows.length?rows.join(''):'<p class="hint">'+escapeHTML(emptyText)+'</p>';}
@@ -1293,6 +1332,55 @@ async function updateMemberStatus(table,id,value){
  const {error}=await db.from(table).update({status:value}).eq('id',id);
  if(error){alert('স্ট্যাটাস আপডেট হয়নি: '+error.message);return;}alert('স্ট্যাটাস আপডেট হয়েছে।');
 }
+
+function visitorFormatNumber(value){
+ return Number(value||0).toLocaleString('en-US');
+}
+function visitorPageLabel(key){
+ return ({home:'Home / হোম',shop:'Shop / পণ্য',product:'Product Details / পণ্যের বিস্তারিত',partner:'Partner Registration / পার্টনার',policies:'Policies / নীতিমালা'})[key]||key;
+}
+function visitorRenderBars(targetId,items,labelFn,valueFn,detailFn){
+ const target=$(targetId);
+ if(!target)return;
+ if(!Array.isArray(items)||!items.length){
+  target.innerHTML='<p class="hint">এখনো কোনো Visitor Data নেই।</p>';
+  return;
+ }
+ const max=Math.max(1,...items.map(x=>Number(valueFn(x)||0)));
+ target.innerHTML=items.map(item=>{
+  const value=Number(valueFn(item)||0);
+  const width=Math.max(value>0?2:0,Math.round(value/max*100));
+  const detail=detailFn?detailFn(item):'';
+  return '<div class="visitor-analytics-row"><div class="visitor-analytics-row-head"><span>'+escapeHTML(labelFn(item))+'</span><strong>'+visitorFormatNumber(value)+'</strong></div><div class="visitor-analytics-track"><div class="visitor-analytics-fill" style="width:'+width+'%"></div></div>'+(detail?'<div class="visitor-analytics-sub">'+escapeHTML(detail)+'</div>':'')+'</div>';
+ }).join('');
+}
+async function loadVisitorAnalytics(){
+ if(currentAdminRole!=='admin')return;
+ const status=$('visitorAnalyticsStatus');
+ status.textContent='Visitor Report লোড হচ্ছে...';
+ const days=Number($('visitorAnalyticsDays')?.value||30);
+ const {data,error}=await db.rpc('get_hatbazar_visitor_analytics',{p_days:days});
+ if(error){
+  status.textContent='Visitor Report লোড হয়নি: '+error.message;
+  return;
+ }
+ const report=data||{};
+ const cards=[
+  ['আজকের Unique Visitors',report.today_unique],
+  ['আজকের Page Views',report.today_pageviews],
+  [days+' দিনের Unique Visitors',report.period_unique],
+  [days+' দিনের Page Views',report.period_pageviews],
+  ['গত ৫ মিনিটে দেখা গেছে',report.active_5m]
+ ];
+ $('visitorAnalyticsSummary').innerHTML=cards.map(([label,value])=>'<div class="tile visitor-analytics-card"><h3>'+escapeHTML(label)+'</h3><p style="font-size:25px;font-weight:800;color:#173f35;margin:0">'+visitorFormatNumber(value)+'</p></div>').join('');
+ visitorRenderBars('visitorDailyChart',report.daily||[],x=>x.day,x=>x.pageviews,x=>visitorFormatNumber(x.visitors)+' unique visitors');
+ visitorRenderBars('visitorTopPages',report.top_pages||[],x=>visitorPageLabel(x.page_key),x=>x.pageviews,x=>visitorFormatNumber(x.visitors)+' unique visitors');
+ visitorRenderBars('visitorTopProducts',report.top_products||[],x=>x.product_name||'Deleted / Unavailable Product',x=>x.pageviews,x=>visitorFormatNumber(x.visitors)+' unique visitors');
+ visitorRenderBars('visitorDevices',report.devices||[],x=>({mobile:'Mobile',tablet:'Tablet',desktop:'Desktop',unknown:'Unknown'}[x.device_type]||x.device_type),x=>x.pageviews,x=>visitorFormatNumber(x.visitors)+' unique visitors');
+ visitorRenderBars('visitorSources',report.sources||[],x=>({direct:'Direct',facebook:'Facebook / Instagram',google:'Google',other:'Other Referral'}[x.source]||x.source),x=>x.pageviews,x=>visitorFormatNumber(x.visitors)+' unique visitors');
+ status.textContent='রিপোর্ট আপডেট হয়েছে। সময় গণনা বাংলাদেশ সময় (Asia/Dhaka) অনুযায়ী।';
+}
+
 async function loadReports(){
  $('reportsDetails').textContent='রিপোর্ট তৈরি হচ্ছে...';
  const [p,o,s,r]=await Promise.all([db.from('products').select('id,price,stock,is_active'),db.from('orders').select('id,total_amount,order_status,payment_status'),db.from('seller_profiles').select('id,status'),db.from('reseller_profiles').select('id,status')]);
