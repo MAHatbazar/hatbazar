@@ -8486,5 +8486,80 @@
   <div class="flex flex-wrap gap-2"><button type="button" onclick="saveCentralOrderReason()" class="rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white">কারণসহ সংরক্ষণ</button><button type="button" onclick="closeCentralOrderReasonModal()" class="rounded-xl bg-slate-200 px-4 py-2 font-bold text-slate-800">ফিরে যান</button></div>
  </div>
 </div>
+
+<script id="hatbazarVisitorTracker">
+(function(){
+  if(!window.supabase?.createClient || typeof window.navigateTo!=='function')return;
+  const analyticsClient=window.supabase.createClient(
+    'https://wagtpkukzutsxwhutznu.supabase.co',
+    'sb_publishable_5fqDO6y1eTWIM9BWrYo4tQ_02bO9SJj',
+    {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
+  );
+  function makeId(){
+    if(window.crypto?.randomUUID)return window.crypto.randomUUID();
+    const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
+    bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+    const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+  }
+  function getVisitorId(){
+    try{
+      let id=localStorage.getItem('hb_visitor_id');
+      if(!id){id=makeId();localStorage.setItem('hb_visitor_id',id);}
+      return id;
+    }catch(_){
+      try{let id=sessionStorage.getItem('hb_visitor_id');if(!id){id=makeId();sessionStorage.setItem('hb_visitor_id',id);}return id;}
+      catch(__){return makeId();}
+    }
+  }
+  function getSource(){
+    try{
+      const saved=sessionStorage.getItem('hb_visitor_source');
+      if(saved)return saved;
+      const params=new URLSearchParams(location.search);
+      const tagged=(params.get('utm_source')||'').toLowerCase();
+      const ref=(document.referrer||'').toLowerCase();
+      let externalRef=false;
+      try{externalRef=!!ref&&new URL(ref).hostname!==location.hostname;}catch(_){}
+      let source='direct';
+      if(/facebook|instagram/.test(tagged)||/facebook\.com|instagram\.com/.test(ref))source='facebook';
+      else if(/google/.test(tagged)||/google\./.test(ref))source='google';
+      else if(tagged||(externalRef&&ref))source='other';
+      sessionStorage.setItem('hb_visitor_source',source);
+      return source;
+    }catch(_){return 'direct';}
+  }
+  function getDevice(){
+    const width=Math.max(document.documentElement.clientWidth||0,window.innerWidth||0);
+    return width<768?'mobile':(width<=1024?'tablet':'desktop');
+  }
+  const originalNavigate=window.navigateTo;
+  let lastTrackedKey='',lastTrackedAt=0;
+  window.navigateTo=function(viewName){
+    const result=originalNavigate.apply(this,arguments);
+    const pages={home:'home',shop:'shop',productDetail:'product',partner:'partner',policies:'policies'};
+    const pageKey=pages[viewName];
+    if(!pageKey)return result;
+    let productId=null;
+    if(pageKey==='product'&&typeof selectedProductDetailId!=='undefined'){
+      const candidate=String(selectedProductDetailId||'');
+      if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate))productId=candidate;
+    }
+    const trackKey=pageKey+':'+(productId||'');
+    const now=Date.now();
+    if(trackKey===lastTrackedKey&&now-lastTrackedAt<2000)return result;
+    lastTrackedKey=trackKey;lastTrackedAt=now;
+    analyticsClient.rpc('track_hatbazar_visitor_event',{
+      p_visitor_id:getVisitorId(),
+      p_page_key:pageKey,
+      p_product_id:productId,
+      p_device_type:getDevice(),
+      p_source:getSource()
+    }).then(({error})=>{if(error)console.warn('Hatbazar visitor tracking:',error.message);});
+    return result;
+  };
+})();
+</script>
+
 </body>
 </html>
